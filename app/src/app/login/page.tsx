@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,9 @@ import { Loader2, DoorOpen } from "lucide-react"
 
 type Mode = "login" | "signup"
 
+// アカウント作成時に入力した認証情報を保存しておくキー（次回ログイン時に自動入力する）
+const SAVED_CREDENTIALS_KEY = "famas-saved-credentials"
+
 export default function LoginPage() {
   const [mode, setMode] = useState<Mode>("login")
   const [email, setEmail] = useState("")
@@ -19,6 +22,20 @@ export default function LoginPage() {
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const router = useRouter()
+
+  // ページを開いたとき、アカウント作成時に保存した値をフォームへ自動入力する
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_CREDENTIALS_KEY)
+      if (raw) {
+        const saved = JSON.parse(raw) as { email?: string; password?: string }
+        if (saved.email) setEmail(saved.email)
+        if (saved.password) setPassword(saved.password)
+      }
+    } catch {
+      // 壊れた値やlocalStorage不可環境は無視
+    }
+  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -32,6 +49,15 @@ export default function LoginPage() {
     try {
       if (mode === "signup") {
         await authSignUp(trimmedEmail, trimmedPassword)
+        // 次回ログイン時にフォームへ自動入力できるよう、入力値を保存
+        try {
+          localStorage.setItem(
+            SAVED_CREDENTIALS_KEY,
+            JSON.stringify({ email: trimmedEmail, password: trimmedPassword })
+          )
+        } catch {
+          // localStorage不可環境は無視
+        }
         router.replace("/")
       } else {
         await authSignIn(trimmedEmail, trimmedPassword)
